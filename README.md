@@ -1,8 +1,8 @@
 # Star Evolution: web test
 
-A small, free, mobile-friendly test of **Star Evolution**, a risk-and-reward strategy wargame (the full game is a modular Tabletop Simulator wargame). This web version is a trimmed slice for testing the core ideas in 5 to 30 minutes, no install and no account.
+A free, mobile-friendly test of **Star Evolution**, a strategy game you can play as casually as you like or as intensely and choice-driven as you want. Chill out with a silly party game, play the real game with guidance, or go competitive against a hard CPU. The full game is a modular Tabletop Simulator wargame; this web version is a trimmed slice for testing the core ideas in 5 to 30 minutes, with no install and no account.
 
-**It is a test, not the finished game.** Every number is a placeholder, the concept matters more than the final balance, and your feedback is what fixes the oversights.
+**It is a test, not the finished game.** Every number is a placeholder, the concept matters more than the final balance, and your feedback is what fixes the oversights. No account, and nothing about you is collected while you play.
 
 **Play:** https://evaunit34.github.io/star-evolution-web/ (open it on a phone or a computer)
 
@@ -12,7 +12,31 @@ Three units a side on a hex map (9 by 7, or 11 by 9 and random in Standard). Eac
 
 Three factions form a triangle: **Star Warriors** (tanky, heal) beat **Chaos Warriors** (glass cannons, pierce) beat **Cultists** (attrition, hazards) beat **Star Warriors**. Each hit gets +2 damage against the faction you counter and -2 against the one that counters you.
 
-## Three modes, each adds a layer
+## Pick how you want to play
+
+The title screen asks one question: **How do you want to play?**
+
+| | What you get |
+|---|---|
+| **Chill** | **Party Mode.** The same units and map, but a new goofy modifier every round, troll NPCs, silly attack names, exploding units, rare divine help or trouble, and the O.R.B. narrating while mildly tipsy. Short matches, fun over balance. |
+| **Normal** | The real game with guidance: tutorial offer, hints, Quick Play or Custom Match, and the Intro / Basic / Standard rule layers below. |
+| **Competitive** | Straight into a match against a hard CPU on a 15 minute clock, no hints, with the highest rules you have unlocked. |
+
+Underneath: **Faction Builder**, **Watch a demo**, **Modular Modes** (Dragon Boss Mode, Star Waifu Reversal), **Practice Mode** and **Options**.
+
+### Party Mode (Chill)
+- A modifier is drawn every round and they escalate: tier 1 from the start, then harder and sillier at round 3, 5 and 7 (Double Chests, Sleepy Land, Bounce Pad, Reverse Edge, Glass Cannon, Half Time, Shuffle Everyone and more).
+- **Troll NPCs** react to your moves: Car-kun clips a unit, a Chi Goblin slurps chi, a Sleepy Cat naps on someone and stops them acting, and so on. **Silly attack names** ("Drunken ...", "Super DUPER ...") and **death explosions** (BOOM, KABOOM, B O O M) hurt friend and foe alike. Rare **divine help** can bless or smite. None of it can kill a unit on its own.
+- **The O.R.B.** drops in now and then with sass. Tap her to dismiss her.
+- Every part is a toggle in the Party Mode setup (modifiers, trolls, names, explosions, divine, EXTREME critical splash, O.R.B., visuals), and the effects follow your accessibility settings. Play against the CPU, with two players on one device, or just watch.
+
+### Auto mode (less to think about)
+- **Auto turn:** the computer plays your whole turn, handy for learning by watching.
+- **Hint:** suggests one good move without doing it.
+- **Auto-resolve:** skips move and attack confirmations (Options > Assist).
+- **Watch a demo:** the computer plays both sides in Intro, Basic or Standard so you can get the gist. Nothing is saved or unlocked.
+
+## Three rule layers, each adds a layer
 
 | Mode | Adds | Unlocks after |
 |---|---|---|
@@ -140,3 +164,12 @@ Tapped unit info no longer hangs: the pop-up tip and the on-map data (HP bar, le
 
 ## Keep showing pointers every match
 Setting `pointerAlways` (Options: "Keep showing pointers every match"). Off (default): a pointer disappears for good once you have done the thing. On: "done" is tracked per match only, so the pointers walk through capture, attack, chest, talk and so on again in every match. Pointer style, size, still-arrows and the on/off checkbox work the same way in both.
+
+
+## Modular Modes
+Dragon Boss Mode (Light vs Dark Dragons, vs CPU) and Star Waifu Reversal (hot-seat card game) live under Modular Modes on the title screen. Numbers: data/boss.js, data/inverse.js. See DEV_NOTES.md.
+
+## Party Mode and Auto mode (for modders)
+- All party numbers and text live in `data/party.js`: modifiers (one row each: id, tier, name, text, rounds and the stats it changes), troll NPCs, silly name prefixes, explosion damage, divine outcomes, the critical-hit threshold and the O.R.B.'s lines and chances. Add a row to add content.
+- Engine: `js/party.js` wraps the normal rules calls (same pattern as `js/modes.js`) and does nothing unless `opts.party` is on. Visuals: `js/partyui.js` plus the party block at the end of `style.css`.
+- Auto mode lives in `js/ui.js` (Auto turn, Hint, spectator) using the same CPU brain as the opponent. `node tests/party.test.js` runs a batch of party games.
