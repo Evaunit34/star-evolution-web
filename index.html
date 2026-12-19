@@ -4109,7 +4109,7 @@ R.aiContest=function(st,side,by){return st.std.contests[side]>0&&st.rng()<0.6;};
 <script>// Settings (saved in the browser; the game works without storage) and keyboard bindings table.
 (function(G){var SE=G.SE=G.SE||{data:{}};
 var KEY="se_web_settings_v1";
-SE.defaultSettings={uiScale:100,colorblind:false,hints:true,done:{},confirmAttacks:true,sound:true,volume:60,animations:!(G.matchMedia&&G.matchMedia('(prefers-reduced-motion: reduce)').matches),seenTutorial:false,seenExp:false,blurCards:true,panelCollapsed:null,unlockAll:false,seenStd:false,prefPlay:false,coachStd:false,coachExp:false,drama:true,cracks:true,shake:true,godpulse:true,closecue:true,cuesnd:true,hitflash:false,layoutV:2,desc:"auto",mapInfo:"auto",stripOpen:true,stripTap:false,actsUi:true,tags:true,topMode:"overlay",zoom:true,confirmMove:true,layout:"auto",assistAuto:true,assistHint:true,autoResolve:false,partyFx:true,look:"3d",cam3d:"free",theme:"tech",uiStyle:"scifi",attackStyle:"detailed",detailWhen:"big",callouts:true,pickAttack:true,reviveReady:false,vulnerary:false,celTiles:true,backdrop:true,combatSpeed:"fast",cutIns:"all"};
+SE.defaultSettings={uiScale:100,colorblind:false,hints:true,done:{},confirmAttacks:true,sound:true,volume:60,animations:!(G.matchMedia&&G.matchMedia('(prefers-reduced-motion: reduce)').matches),seenTutorial:false,seenExp:false,blurCards:true,panelCollapsed:null,unlockAll:false,seenStd:false,prefPlay:false,coachStd:false,coachExp:false,drama:true,cracks:false,shake:true,godpulse:true,closecue:true,cuesnd:true,hitflash:false,layoutV:2,desc:"auto",mapInfo:"auto",stripOpen:true,stripTap:false,actsUi:true,tags:true,topMode:"overlay",zoom:true,confirmMove:true,layout:"auto",assistAuto:true,assistHint:true,autoResolve:false,partyFx:true,look:"3d",cam3d:"free",theme:"tech",uiStyle:"scifi",attackStyle:"detailed",detailWhen:"big",callouts:true,pickAttack:true,reviveReady:false,vulnerary:false,celTiles:true,backdrop:true,combatSpeed:"fast",cutIns:"all"};
 SE.defaultKeys={cursorSE:"d",cursorNE:"e",cursorN:"w",cursorNW:"q",cursorSW:"a",cursorS:"s",
   confirm:" ",nextUnit:"tab",tech1:"1",tech2:"2",tech3:"3",claim:"c",open:"v",talk:"t",endTurn:"n",cancel:"escape"};
 SE.keyLabels={cursorN:"Cursor up",cursorNE:"Cursor up-right",cursorSE:"Cursor down-right",cursorS:"Cursor down",cursorSW:"Cursor down-left",cursorNW:"Cursor up-left",
@@ -4118,7 +4118,7 @@ var mem=null;
 function load(){
   if(mem)return mem;
   var s={};try{s=JSON.parse(G.localStorage.getItem(KEY)||"{}");}catch(e){}
-  mem={settings:Object.assign({},SE.defaultSettings,s.settings||{}),keys:Object.assign({},SE.defaultKeys,s.keys||{}),progress:Object.assign({basic:0,standard:0,expert:0},s.progress||{}),presets:(s.presets&&s.presets.length===3)?s.presets:[null,null,null],builds:Array.isArray(s.builds)?s.builds:[]};if(mem.settings.layoutV!==2){mem.settings.layoutV=2;mem.settings.panelCollapsed=null;}return mem;
+  mem={settings:Object.assign({},SE.defaultSettings,s.settings||{}),keys:Object.assign({},SE.defaultKeys,s.keys||{}),progress:Object.assign({basic:0,standard:0,expert:0},s.progress||{}),presets:(s.presets&&s.presets.length===3)?s.presets:[null,null,null],builds:Array.isArray(s.builds)?s.builds:[]};if(mem.settings.layoutV!==2){mem.settings.layoutV=2;mem.settings.panelCollapsed=null;}if(mem.settings.crackDef!==1){mem.settings.cracks=false;mem.settings.crackDef=1;}return mem;
 }
 SE.store={
   settings:function(){var s=load().settings;return s.autoResolve?Object.assign({},s,{confirmAttacks:false,confirmMove:false}):s;},
@@ -12603,6 +12603,584 @@ P.wrap=function(){
   return true;
 };
 })(window);
+</script>
+<script>// Add-on data (maps, bombs, Anti-Mecha Boss Mode, lives, auto-turn options). ALL NUMBERS ARE PLACEHOLDERS: change them here, not in the code.
+(function(G){var SE=G.SE=G.SE||{data:{}};
+// ---- maps ----
+// "half" lists are written for one side only; the engine adds the point-mirrored twin of every tile, so both sides always get the same board.
+// Odd columns sit half a tile lower, so the mirror of (col,row) is (cols-1-col, rows-1-row) on even columns and (cols-1-col, rows-2-row) on odd ones. Never put anything on the last row of an odd column.
+SE.data.maps={
+  order:["classic","twin_rivers","crater_fields"],
+  classic:{name:"Classic Field",size:"9 x 7",desc:"The original board. Small and quick: take the middle, grab the chests."},
+  twin_rivers:{name:"Twin Rivers",size:"9 x 7",desc:"Two rivers cut the board into three strips. Cross at the fords or hold the banks. Good for chases and bomb lobbing.",
+    cols:9,rows:7,center:[4,3],
+    half:{spawns:[[0,2],[0,3],[0,4]],
+      water:[[2,0],[2,1],[2,2],[2,5]],
+      land:[[1,1],[3,2],[3,4],[4,1]],
+      chests:[[1,3],[3,0]],
+      bosses:[[3,3]]}},
+  crater_fields:{name:"Crater Fields",size:"9 x 9",desc:"A taller board with a crater in the middle. The Magician sits inside the crater, and only two gaps lead in. Fights get crowded fast.",
+    cols:9,rows:9,center:[4,4],
+    half:{spawns:[[0,3],[0,4],[0,5]],
+      water:[[2,3],[2,4],[2,5],[3,2],[3,5]],
+      land:[[1,2],[2,1],[3,7],[4,1]],
+      chests:[[1,5],[3,0],[2,7]],
+      bosses:[[3,3]]}}
+};
+// ---- bombs (only in the silly modes: Chill party and Anti-Mecha Boss Mode) ----
+SE.data.bombs={
+  range:4,             // how far a unit can throw
+  pct:0.33,            // one bomb always takes this share of the target's max HP
+  chainPct:0.085,      // every extra bomb that goes off in the blast adds this much
+  chainMax:2,          // at most two other bombs can join in (33% + 2 x 8.5% = 50%)
+  radius:1,            // blast radius, in tiles, around the target
+  startPairs:1,        // pairs of bombs lying on the map at the start (each pair is mirrored)
+  everyRounds:2,       // a new mirrored pair lands every N rounds (0 = never)
+  maxOnMap:6,
+  options:{start:[[0,"None"],[1,"1 pair"],[2,"2 pairs"],[3,"3 pairs"]],every:[[0,"Never"],[1,"Every round"],[2,"Every 2 rounds"],[3,"Every 3 rounds"]],range:[[3,"3 tiles"],[4,"4 tiles"],[5,"5 tiles"]]}
+};
+// ---- lives ----
+SE.data.lives={options:[[0,"Unlimited (units keep coming back)"],[1,"1 life (no comebacks)"],[2,"2 lives"],[3,"3 lives"],[5,"5 lives"],[10,"10 lives"]],chillDefault:0};
+// ---- Anti-Mecha Boss Mode ----
+SE.data.mecha={
+  name:"MEGA DOOM BUTLER 3000",
+  hpOptions:[[90,"Wimpy (90 HP)"],[130,"Normal (130 HP)"],[190,"Beefy (190 HP)"]],
+  hp:130,atk:9,def:5,level:5,
+  killBonus:30,        // extra star points for the side that lands the killing blow (on top of the normal boss reward)
+  hitPoints:1,         // star points for every hit that lands on it
+  pointLimit:150,roundLimit:12,lives:3,
+  move:2,
+  tauntPerRound:1,     // per side
+  repairIfUntouched:8, // HP it repairs at the end of a round nobody hit it
+  attacks:[            // one is picked at the end of each round (weights). A taunt always wins: it hits the taunted-against side instead.
+    {id:"stomp",weight:4,name:"Stomp Walk",icon:"\uD83E\uDDBF",line:"The Butler stomps toward {u}! Anything next to it takes {n}.",dmg:5,moveTiles:2},
+    {id:"laser",weight:3,name:"Disco Laser",icon:"\uD83D\uDD26",line:"The Butler fires the Disco Laser! {u} and friends take {n}.",dmg:6,targets:2,range:5},
+    {id:"spotlight",weight:3,name:"Leader Spotlight",icon:"\uD83D\uDCA1",line:"The Butler spots the leader. {u} takes {n}.",dmg:8},
+    {id:"confetti",weight:2,name:"Confetti Cannon",icon:"\uD83C\uDF89",line:"Confetti everywhere! Every unit gains {n} chi and heals 2.",chi:1,heal:2},
+    {id:"bombdrop",weight:2,name:"Oops, All Bombs",icon:"\uD83D\uDCA3",line:"The Butler drops {n} bombs on the board. Oops.",bombs:2},
+    {id:"dance",weight:1,name:"Victory Dance",icon:"\uD83D\uDD7A",line:"The Butler dances. Nothing happens. It is magnificent.",none:true}
+  ],
+  taunt:{dmg:9,line:"{s} taunted the Butler! It turns on {u} for {n}."},
+  lines:{start:["Beep. I am here to serve. And to crush.","All units: please queue to be stepped on.","Good evening. I am your Butler. I have rockets."],
+         hurt:["Ow. That is my ankle.","Warranty void. Rude.","Is that all you have? I have 3000 of everything."],
+         dead:["Systems failing... tell my mother... I was a good butler."]}
+};
+// ---- auto turn setup ----
+SE.data.auto={
+  targets:[["smart","Smart (the CPU's usual choice)"],["weakest","Weakest first (lowest HP)"],["closest","Closest first"],["strongest","Strongest first (most HP)"],["boss_first","Bosses first"],["no_boss","Never bosses"],["units_only","Players' units only"]],
+  actions:[["move","Move"],["attack","Attack"],["claim","Claim land"],["open","Open chests"],["talk","Talk to the NPC"],["bomb","Pick up and throw bombs"]],
+  globals:[["cards","Play magic cards"],["vulnerary","Use vulnerary healing"]]
+};
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>// Add-ons engine: extra maps, lives in every mode, bombs, Anti-Mecha Boss Mode, and the auto-turn rule guard.
+// Layered on the normal match by wrapping rules calls (same pattern as party.js). Plain ES5, no DOM, so it runs in node tests and sims.
+(function(G){var SE=G.SE=G.SE||{data:{}};
+var H=SE.hex,R=SE.rules,AI=SE.ai;
+function D(){return SE.data;}
+function log(st,m,k){st.log.push({t:st.log.length,msg:m,kind:k||"party",round:st.round});}
+function ev(st,o){o.t="party";R.emit(st,o);}
+function say(l,o){return l.replace("{u}",o.u||"").replace("{n}",o.n===undefined?"":o.n).replace("{s}",o.s||"");}
+function pickW(st,list){var tot=0;list.forEach(function(x){tot+=x.weight||1;});var r=st.rng()*tot;for(var i=0;i<list.length;i++){r-=list[i].weight||1;if(r<=0)return list[i];}return list[list.length-1];}
+if(D().party&&D().party.on)D().party.on.bombs=true;
+
+// ---------------------------------------------------------------- maps
+function mirrorOf(cols,rows,p){return [cols-1-p[0],(p[0]&1)?rows-2-p[1]:rows-1-p[1]];}
+function uniq(list){var seen={},out=[];list.forEach(function(p){var k=p[0]+","+p[1];if(!seen[k]){seen[k]=1;out.push(p);}});return out;}
+R.mapList=function(){return D().maps.order.slice();};
+R.mapInfo=function(id){return D().maps[id]||null;};
+R.buildMap=function(id){
+  if(!id||id==="classic"||!D().maps[id]||!D().maps[id].half)return D().map;
+  var m=D().maps[id],h=m.half,c=m.cols,r=m.rows;
+  function both(a){var out=[];(a||[]).forEach(function(p){out.push(p,mirrorOf(c,r,p));});return uniq(out);}
+  var spA=h.spawns,spB=spA.map(function(p){return mirrorOf(c,r,p);});
+  return {cols:c,rows:r,spawns:{A:spA,B:spB},water:both(h.water),land:both(h.land),
+    chests:both(h.chests).map(function(p){return {at:p,level:1};}),npc:{at:m.center.slice(),name:D().map.npc.name},bosses:both(h.bosses)};
+};
+// every board must be fair and playable; used by the tests and the pre-match screen
+R.checkMap=function(M){
+  var errs=[],seen={},k=function(p){return p[0]+","+p[1];};
+  function inb(p){return p[0]>=0&&p[0]<M.cols&&p[1]>=0&&p[1]<M.rows;}
+  function put(p,what){if(!inb(p))errs.push(what+" off board "+k(p));else if(seen[k(p)])errs.push(what+" overlaps "+seen[k(p)]+" at "+k(p));else seen[k(p)]=what;}
+  M.spawns.A.concat(M.spawns.B).forEach(function(p){put(p,"spawn");});M.water.forEach(function(p){put(p,"water");});M.land.forEach(function(p){put(p,"land");});
+  M.chests.forEach(function(c){put(c.at,"chest");});M.bosses.forEach(function(p){put(p,"boss");});put(M.npc.at,"npc");
+  var wk={};M.water.forEach(function(p){wk[k(p)]=1;});var q=[M.spawns.A[0]],vis={};vis[k(q[0])]=1;
+  while(q.length){var cu=q.shift(),hx=H.fromOffset(cu[0],cu[1]);H.neighbors(hx).forEach(function(nb){var o=H.toOffset(nb.q,nb.r),np=[o.c,o.row];if(!inb(np)||wk[k(np)]||vis[k(np)])return;vis[k(np)]=1;q.push(np);});}
+  M.spawns.B.concat(M.land,M.chests.map(function(c){return c.at;}),M.bosses,[M.npc.at]).forEach(function(p){if(!vis[k(p)])errs.push("unreachable "+k(p));});
+  return errs;};
+
+// ---------------------------------------------------------------- createMatch: map, lives, bombs, Anti-Mecha
+function freeTiles(st,pred){var out=[];for(var c=0;c<st.cols;c++)for(var r=0;r<st.rows;r++){var h=H.fromOffset(c,r),k=H.key(h.q,h.r);
+  if(st.water[k]||(st.npc&&st.npc.q===h.q&&st.npc.r===h.r)||R.unitAt(st,h.q,h.r))continue;if(pred&&!pred(c,r,h,k))continue;out.push({c:c,r:r,q:h.q,r2:h.r,k:k});}return out;}
+function bombsOn(st){return !!(st&&st.bombs&&st.bombsOn);}
+R.bombsOn=bombsOn;
+// the board a match will really use (null = the engine's own choice: the classic map, or the random Standard board)
+R.resolveMap=function(o){
+  var id=o.mapId,M=null;
+  if(id&&id!=="auto"&&id!=="random")M=R.buildMap(id);
+  if(o.mecha){M=Object.assign({},M||D().map);var cx=Math.floor(M.cols/2),cr=Math.floor(M.rows/2);
+    function off(p){return !(p[0]===cx&&(p[1]===0||p[1]===cr));}
+    // the Butler stands in the middle; the NPC moves to the top edge of the middle column
+    M.bosses=[];M.water=M.water.filter(off);M.land=M.land.filter(off);M.chests=M.chests.filter(function(c){return off(c.at);});M.npc={at:[cx,0],name:D().map.npc.name};}
+  return M;};
+var make=R.createMatch;
+R.createMatch=function(o){
+  o=Object.assign({},o||{});
+  if(o.mapId==="random"){var L=R.mapList();o.mapId=L[Math.floor(R.rng((o.seed||1)+31337)()*L.length)];}
+  var M=R.resolveMap(o),saved=D().map;
+  if(M){D().map=M;if(o.rules==="expert")o.expert=Object.assign({},o.expert||{},{map:false});}
+  if(o.mecha&&o.rules==="expert")o.rules="basic";
+  var st;try{st=make(o);}finally{D().map=saved;}
+  var MC=D().mecha,n=+st.opts.lives||0;
+  if(n>0){st.opts.lives=n;st.units.forEach(function(u){if(!u.boss&&(u.side==="A"||u.side==="B"))u.lives=n;});}
+  st.bombsOn=false;st.bombs={};
+  if(o.mecha){
+    var cx2=Math.floor(st.cols/2),cr2=Math.floor(st.rows/2),hex=H.fromOffset(cx2,cr2),hp=+o.mechaHp||MC.hp,B=D().units.boss;
+    st.units.push({id:st.nextId++,uid:B.id,side:"N",faction:"neutral",name:MC.name,hp:hp,maxHp:hp,atk:MC.atk,def:MC.def,chi:{p:0,s:0},maxChi:{p:0,s:0},move:0,techs:[],level:MC.level,exp:0,q:hex.q,r:hex.r,moved:true,acted:true,idle:true,dead:false,boss:true,mecha:true});
+    st.mecha={hit:0,last:null,taunt:null,taunted:{A:0,B:0},bonusGiven:false,bombs:o.mechaBombs!==false,hp:hp,lastHitCount:0};
+    log(st,"The "+MC.name+" has entered the arena. "+MC.lines.start[Math.floor(st.rng()*MC.lines.start.length)],"party");
+    if(st.mecha.bombs)st.bombsOn=true;}
+  else if(st.party&&st.party.on&&st.party.on.bombs&&o.bombs!==false)st.bombsOn=true;
+  if(st.bombsOn){var BD=D().bombs;st.bombRange=+o.bombRange||BD.range;st.bombEvery=o.bombEvery===undefined?BD.everyRounds:+o.bombEvery;
+    var pairs=o.bombStart===undefined?BD.startPairs:+o.bombStart;for(var i=0;i<pairs;i++)R.dropBombPair(st,true);}
+  return st;};
+
+// ---------------------------------------------------------------- bombs
+R.dropBombPair=function(st,quiet){
+  if(!bombsOn(st))return 0;var BD=D().bombs,cnt=Object.keys(st.bombs).length;if(cnt+2>BD.maxOnMap)return 0;
+  var spots=freeTiles(st,function(c,r,h,k){return !(k in st.bombs)&&c>=1&&c<=st.cols-2&&!(c&1&&r>=st.rows-1);});
+  for(var tries=0;tries<20&&spots.length;tries++){var s=spots[Math.floor(st.rng()*spots.length)],m=mirrorOf(st.cols,st.rows,[s.c,s.r]),mh=H.fromOffset(m[0],m[1]),mk=H.key(mh.q,mh.r);
+    if(mk===s.k||(mk in st.bombs)||st.water[mk]||R.unitAt(st,mh.q,mh.r)||(st.npc.q===mh.q&&st.npc.r===mh.r))continue;
+    st.bombs[s.k]=1;st.bombs[mk]=1;if(!quiet){log(st,"PARTY: two bombs land on the board!");ev(st,{k:"bombdrop",at:{q:s.q,r:s.r2},at2:{q:mh.q,r:mh.r}});}return 2;}
+  return 0;};
+var move=R.move;
+R.move=function(st,u){var res=move.apply(R,arguments);
+  if(res&&res.ok&&bombsOn(st)&&!st._noPickup){var k=H.key(u.q,u.r);
+    if(st.bombs[k]&&!u.bomb&&!u.boss){delete st.bombs[k];u.bomb=1;log(st,u.name+" picks up a bomb.","party");ev(st,{k:"bombpick",at:{q:u.q,r:u.r},uid:u.id,side:u.side});}}
+  return res;};
+R.canThrow=function(st,u){
+  if(!bombsOn(st))return {ok:false,msg:"No bombs in this match."};
+  if(!R.canAct(st,u)||u.acted)return {ok:false,msg:"Can't act."};
+  if(!u.bomb)return {ok:false,msg:"Step on a bomb to pick it up first."};return {ok:true};};
+R.bombTargets=function(st,u){
+  if(!R.canThrow(st,u).ok)return [];var fr=!!st.mecha;
+  return st.units.filter(function(t){return !t.dead&&t!==u&&!t.god&&(t.side!==u.side||fr)&&H.dist(u,t)<=st.bombRange;});};
+function hurtLethal(st,t,d,by,why){t.hp-=d;
+  if(t.hp>0)return false;t.hp=0;t.dead=true;t.bomb=0;log(st,t.name+" is defeated!","kill");
+  if(by){var P=D().rules.points;
+    if(t.boss){R.addPoints(st,by.side,P.miniBossMult*t.level,"mini boss");R.grantLevels(st,by,D().rules.bossLevelUp);}
+    else{R.addPoints(st,by.side,P.kill,why||"kill");R.grantExp(st,by,D().rules.killExp);}}
+  return true;}
+R.throwBomb=function(st,u,q,r){
+  var c=R.canThrow(st,u);if(!c.ok)return c;
+  var t=R.unitAt(st,q,r);if(!t||R.bombTargets(st,u).indexOf(t)<0)return {ok:false,msg:"Pick a unit within "+st.bombRange+" tiles."};
+  var BD=D().bombs;u.bomb=0;u.acted=true;
+  // other bombs inside the blast (lying on the ground or carried) go off too, nearest first, at most chainMax
+  var cands=[],ctr={q:t.q,r:t.r};
+  Object.keys(st.bombs).forEach(function(k){var p=k.split(","),h={q:+p[0],r:+p[1]};if(H.dist(h,ctr)<=BD.radius)cands.push({k:k,at:h,d:H.dist(h,ctr)});});
+  st.units.forEach(function(x){if(!x.dead&&x.bomb&&x!==u&&H.dist(x,ctr)<=BD.radius)cands.push({unit:x,at:{q:x.q,r:x.r},d:H.dist(x,ctr)});});
+  cands.sort(function(a,b){return a.d-b.d;});cands=cands.slice(0,BD.chainMax);
+  cands.forEach(function(x){if(x.k)delete st.bombs[x.k];else x.unit.bomb=0;});
+  var pct=Math.min(0.5,BD.pct+BD.chainPct*cands.length),dmg=Math.max(1,Math.ceil(t.maxHp*pct));
+  ev(st,{k:"bomb",at:{q:t.q,r:t.r},from:{q:u.q,r:u.r},chain:cands.map(function(x){return x.at;}),dmg:dmg,pct:Math.round(pct*100)});
+  log(st,"PARTY: "+u.name+" lobs a bomb at "+t.name+(cands.length?" and sets off "+cands.length+" more":"")+"! "+dmg+" damage ("+Math.round(pct*100)+"% of its max HP).");
+  var killed=hurtLethal(st,t,dmg,u,"bomb kill");
+  R.grantExp(st,u,D().rules.perHitExp);
+  if(t.mecha){st.mecha.hit++;st.mecha.last=u.side;R.addPoints(st,u.side,D().mecha.hitPoints,"hit the Butler");}
+  R.checkEnd(st);return {ok:true,dmg:dmg,killed:killed,chain:cands.length,pct:pct};};
+// bomb thieves: in Anti-Mecha mode a landed hit on a bomb carrier steals the bomb
+var attack=R.attack;
+R.attack=function(st,u,techId,targetId){
+  var t=R.unitById(st,targetId),res=attack.apply(R,arguments);
+  if(st.mecha&&t&&res&&res.ok){
+    if(t.mecha&&!res.avoided){st.mecha.hit++;st.mecha.last=u.side;R.addPoints(st,u.side,D().mecha.hitPoints,"hit the Butler");}
+    if(!t.dead&&!res.avoided&&t.bomb&&!u.bomb&&!t.boss){t.bomb=0;u.bomb=1;log(st,"PARTY: "+u.name+" snatches a bomb from "+t.name+"!");ev(st,{k:"bombpick",at:{q:u.q,r:u.r},uid:u.id,side:u.side});}
+    if(t.mecha&&t.dead)st.mecha.last=u.side;}
+  return res;};
+
+// ---------------------------------------------------------------- Anti-Mecha Boss Mode
+R.mechaUnit=function(st){return st.mecha?st.units.filter(function(x){return x.mecha;})[0]:null;};
+R.canTaunt=function(st,u){
+  if(!st.mecha)return {ok:false,msg:"Only in Anti-Mecha mode."};var m=R.mechaUnit(st);if(!m||m.dead)return {ok:false,msg:"The Butler is already down."};
+  if(!R.canAct(st,u))return {ok:false,msg:"Can't act."};
+  if(st.mecha.taunted[u.side]===st.round)return {ok:false,msg:"Your side already taunted this round."};return {ok:true};};
+R.taunt=function(st,u){var c=R.canTaunt(st,u);if(!c.ok)return c;
+  st.mecha.taunted[u.side]=st.round;st.mecha.taunt=u.side;
+  log(st,"PARTY: "+u.name+" taunts the Butler: \"Hey, go bother "+st.names[R.other(u.side)].split(" (")[0]+"!\"");ev(st,{k:"modifier",id:"taunt",name:"Taunt!",text:u.name+" points the Butler at the other side.",icon:"\uD83D\uDE1C"});return {ok:true};};
+function nearestOf(st,from,list){var best=null,bd=99;list.forEach(function(x){var d=H.dist(from,x);if(d<bd){bd=d;best=x;}});return best;}
+function playersOf(st,side){return st.units.filter(function(x){return !x.dead&&!x.boss&&!x.god&&(!side||x.side===side);});}
+function stepToward(st,m,tgt,n){for(var i=0;i<n;i++){if(H.dist(m,tgt)<=1)break;var best=null,bd=H.dist(m,tgt);
+  H.neighbors(m).forEach(function(h){if(!R.inBoard(st,h.q,h.r)||st.water[H.key(h.q,h.r)]||R.unitAt(st,h.q,h.r)||(st.npc.q===h.q&&st.npc.r===h.r))return;var d=H.dist(h,tgt);if(d<bd){bd=d;best=h;}});
+  if(!best)break;m.q=best.q;m.r=best.r;}}
+function leaderSide(st){return st.points.A===st.points.B?null:(st.points.A>st.points.B?"A":"B");}
+R.mechaPhase=function(st){
+  var M=st.mecha,m=R.mechaUnit(st),MC=D().mecha;if(!M||!m||m.dead||st.over)return;
+  var lines=[],hitAny=false,pl=playersOf(st);if(!pl.length)return;
+  function dmgTo(t,d){var real=Math.max(1,d-Math.floor(t.def/4));hurtLethal(st,t,real,null);return real;}
+  var a,tgt,n,ban;
+  if(M.taunt){var s=M.taunt;M.taunt=null;var victims=playersOf(st,R.other(s));tgt=nearestOf(st,m,victims.length?victims:pl);
+    if(tgt){stepToward(st,m,tgt,MC.move);n=dmgTo(tgt,MC.taunt.dmg);ban={name:"Taunted!",icon:"\uD83D\uDE21",text:say(MC.taunt.line,{s:st.names[s].split(" (")[0],u:tgt.name,n:n})};}}
+  else{a=pickW(st,MC.attacks);
+    if(a.id==="stomp"){tgt=nearestOf(st,m,pl);stepToward(st,m,tgt,a.moveTiles);var hit=pl.filter(function(x){return !x.dead&&H.dist(x,m)<=1;});n=0;hit.forEach(function(x){n=dmgTo(x,a.dmg);});if(!hit.length)n=0;ban={name:a.name,icon:a.icon,text:hit.length?say(a.line,{u:tgt.name,n:a.dmg}):"The Butler stomps around and finds nobody. Embarrassing."};}
+    else if(a.id==="laser"){var inr=pl.filter(function(x){return H.dist(x,m)<=a.range;}).sort(function(x,y){return H.dist(x,m)-H.dist(y,m);}).slice(0,a.targets);
+      if(inr.length){n=0;inr.forEach(function(x){n=dmgTo(x,a.dmg);});ban={name:a.name,icon:a.icon,text:say(a.line,{u:inr[0].name,n:a.dmg})};}
+      else{tgt=nearestOf(st,m,pl);stepToward(st,m,tgt,2);ban={name:a.name,icon:a.icon,text:"The laser fires at nothing. The Butler walks closer."};}}
+    else if(a.id==="spotlight"){var L=leaderSide(st),pool=L?playersOf(st,L):pl;tgt=nearestOf(st,m,pool.length?pool:pl);stepToward(st,m,tgt,MC.move);n=dmgTo(tgt,a.dmg);ban={name:a.name,icon:a.icon,text:say(a.line,{u:tgt.name,n:n})};}
+    else if(a.id==="confetti"){pl.forEach(function(x){x.chi.p=Math.min(x.maxChi.p||99,x.chi.p+a.chi);x.hp=Math.min(x.maxHp,x.hp+a.heal);});ban={name:a.name,icon:a.icon,text:say(a.line,{n:a.chi})};}
+    else if(a.id==="bombdrop"){var got=0;if(bombsOn(st)){got=R.dropBombPair(st,true);}ban={name:a.name,icon:a.icon,text:say(a.line,{n:got||2})};if(got)ev(st,{k:"bombdrop"});}
+    else{ban={name:a.name,icon:a.icon,text:a.line};}
+  }
+  if(!ban)return;
+  if(M.hit===M.lastHitCount&&MC.repairIfUntouched&&m.hp<m.maxHp){var rep=Math.min(MC.repairIfUntouched,m.maxHp-m.hp);m.hp+=rep;ban.text+=" It repairs "+rep+" HP because nobody touched it.";}
+  M.lastHitCount=M.hit;
+  log(st,"MECHA: "+ban.name+". "+ban.text);ev(st,{k:"modifier",id:"mecha",name:ban.name,text:ban.text,icon:ban.icon});
+  R.checkEnd(st);};
+var mr=R.modesRound;
+R.modesRound=function(st){if(mr)mr(st);
+  if(st.mecha)R.mechaPhase(st);
+  if(bombsOn(st)&&st.bombEvery>0&&st.round%st.bombEvery===0)R.dropBombPair(st);};
+var ce=R.checkEnd;
+R.checkEnd=function(st){
+  if(st.over)return true;
+  if(st.mecha){var m=R.mechaUnit(st);
+    if(m&&m.dead&&!st.mecha.bonusGiven){st.mecha.bonusGiven=true;var s=st.mecha.last||st.turn,MC=D().mecha;
+      R.addPoints(st,s,MC.killBonus,"defeated the Butler");log(st,"PARTY: The Butler collapses. "+MC.lines.dead[0]+" "+st.names[s].split(" (")[0]+" gets the final blow!");
+      ev(st,{k:"modifier",id:"mechadead",name:"BUTLER DOWN!",text:st.names[s].split(" (")[0]+" landed the final blow and takes "+MC.killBonus+" bonus star points.",icon:"\uD83C\uDFC6"});}
+    if(m&&m.dead){var w=st.points.A===st.points.B?st.mecha.last:(st.points.A>st.points.B?"A":"B");R.finish(st,w,"the Butler was defeated");return true;}}
+  return ce(st);};
+
+// a dead unit never keeps its bomb
+var endTurn=R.endTurn;
+R.endTurn=function(st){var prev=st.turn;
+  endTurn.apply(R,arguments);
+  if(st._autoRun&&prev==="A")st._autoRun=false;
+  if(st.bombsOn)st.units.forEach(function(u){if(u.dead)u.bomb=0;});};
+
+// ---------------------------------------------------------------- auto turn setup (the CPU brain, steered by the player's rules)
+var AC={};SE.autocfg=AC;
+AC.unitDefaults=function(){return {move:true,attack:true,claim:true,open:true,talk:true,bomb:true,target:"smart",techs:{}};};
+AC.defaults=function(){return {on:true,cards:true,vulnerary:true,units:{}};};
+AC.get=function(){var s=SE.store&&SE.store.settings&&SE.store.settings().autoCfg;return s&&typeof s==="object"?s:AC.defaults();};
+AC.unit=function(cfg,uid){return Object.assign(AC.unitDefaults(),(cfg&&cfg.units&&cfg.units[uid])||{});};
+AC.override=null;   // tests set this instead of the browser store
+function cfgNow(){return AC.override||AC.get();}
+function active(st){return R._acfg===st;}
+function uc(u){return AC.unit(cfgNow(),u.uid);}
+function rankTargets(list,u,mode){
+  if(!list.length||mode==="smart")return list;
+  var pool=list;
+  if(mode==="no_boss"){return list.filter(function(t){return !t.boss;});}
+  if(mode==="units_only"){return list.filter(function(t){return !t.boss&&!t.god;});}
+  if(mode==="boss_first"){var b=list.filter(function(t){return t.boss;});return b.length?b:list;}
+  var best=null,bv=0;list.forEach(function(t){var v=mode==="weakest"?-t.hp:mode==="strongest"?t.hp:-H.dist(u,t);if(best===null||v>bv){best=t;bv=v;}});
+  return [best];}
+var lm=R.legalMoves,tg=R.targets,cc=R.canClaim,co=R.canOpen,ct=R.canTalk;
+R.legalMoves=function(st,u){if(active(st)&&!uc(u).move)return [];return lm.apply(R,arguments);};
+R.targets=function(st,u,techId){var l=tg.apply(R,arguments);if(!active(st)||u.side!=="A")return l;var c=uc(u);
+  if(!c.attack)return [];if(c.techs&&c.techs[techId]===false)return [];return rankTargets(l,u,c.target);};
+R.canClaim=function(st,u){if(active(st)&&!uc(u).claim)return {ok:false,msg:"Auto setup: off."};return cc.apply(R,arguments);};
+R.canOpen=function(st,u){if(active(st)&&!uc(u).open)return {ok:false,msg:"Auto setup: off."};return co.apply(R,arguments);};
+R.canTalk=function(st,u){if(active(st)&&!uc(u).talk)return {ok:false,msg:"Auto setup: off."};return ct.apply(R,arguments);};
+var cardAct=AI.cardAction,vul=R.aiVulnerary,nextA=AI.nextAction,applyA=AI.apply;
+AI.cardAction=function(st){if(active(st)&&cfgNow().cards===false)return null;return cardAct.apply(AI,arguments);};
+if(vul)R.aiVulnerary=function(st){if(active(st)&&cfgNow().vulnerary===false)return null;return vul.apply(R,arguments);};
+// extra CPU actions: bombs and taunts
+function extraAction(st){
+  var side=st.turn,mine=R.alive(st,side),i,u;
+  if(st.mecha){var m=R.mechaUnit(st);
+    if(m&&!m.dead&&side==="B"&&st.mecha.cpuTaunt!==st.round){for(i=0;i<mine.length;i++){u=mine[i];if(!u.idle&&R.canTaunt(st,u).ok&&st.rng()<0.5){st.mecha.cpuTaunt=st.round;return {type:"taunt",unit:u};}}}}
+  if(st.mecha){var mm=R.mechaUnit(st);
+    if(mm&&!mm.dead)for(i=0;i<mine.length;i++){u=mine[i];if(u.idle||u.moved||u.acted||H.dist(u,mm)<=3||st.rng()>=0.5)continue;
+      var bm=null,bd2=H.dist(u,mm);R.legalMoves(st,u).forEach(function(mv){var d2=H.dist(mv,mm);if(d2<bd2){bd2=d2;bm=mv;}});if(bm)return {type:"move",unit:u,q:bm.q,r:bm.r};}}
+  if(!bombsOn(st))return null;
+  for(i=0;i<mine.length;i++){u=mine[i];if(u.idle||u.acted)continue;if(active(st)&&side==="A"&&!uc(u).bomb)continue;
+    if(u.bomb){var ts=R.bombTargets(st,u).sort(function(a,b){return (b.mecha?-1:1)-(a.mecha?-1:1)||(a.hp/a.maxHp)-(b.hp/b.maxHp);});
+      if(active(st)&&side==="A")ts=rankTargets(ts,u,uc(u).target);if(ts.length&&st.rng()<0.85)return {type:"bomb",unit:u,target:ts[0]};}
+    else if(!u.moved&&st.rng()<0.6){var want=null;R.legalMoves(st,u).forEach(function(mv){if(st.bombs[H.key(mv.q,mv.r)]&&(!want||mv.d<want.d))want=mv;});if(want)return {type:"move",unit:u,q:want.q,r:want.r};}}
+  return null;}
+AI.nextAction=function(st){
+  var auto=st.turn==="A"&&st._autoRun&&!st.opts.hot;
+  if(auto&&cfgNow().on===false)auto=false;
+  R._acfg=auto?st:null;
+  try{var x=extraAction(st);if(x)return x;return nextA.apply(AI,arguments);}finally{R._acfg=null;}};
+AI.apply=function(st,a){
+  if(a.type==="bomb")return R.throwBomb(st,a.unit,a.target.q,a.target.r);
+  if(a.type==="taunt")return R.taunt(st,a.unit);
+  // when the player turned bombs off for a unit, its auto moves never pick one up by accident
+  st._noPickup=!!(st._autoRun&&st.turn==="A"&&!st.opts.hot&&a.unit&&cfgNow().on!==false&&!uc(a.unit).bomb);
+  try{return applyA.apply(AI,arguments);}finally{st._noPickup=false;}};
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>// Add-ons screens: Chill setup (categories), Anti-Mecha Boss Mode entry, pre-match preview for every mode, auto-turn setup, bombs and taunt on the board.
+(function(G){var SE=G.SE=G.SE||{data:{}};
+var H=SE.hex,R=SE.rules,AU=SE.addui={};
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function D(){return SE.data;}
+function S0(){return SE.store.settings();}
+function toast(m){if(SE.toast)SE.toast(m);}
+function snd(n){try{SE.fx&&SE.fx.sound(n);}catch(x){}}
+// ---------------------------------------------------------------- styles
+(function(){var s=G.document.createElement("style");s.textContent=
+'.pre{display:grid;grid-template-columns:1fr;gap:.9rem;width:min(900px,100%);align-items:start}@media(min-width:760px){.pre{grid-template-columns:1.1fr 1fr}}'+
+'.premap{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.8rem;text-align:left}.premap svg{width:100%;height:auto;max-height:46vh;display:block}'+
+'.premap .legend{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font-size:.78rem;color:var(--dim);margin-top:.4rem}.premap .legend i{display:inline-block;width:.8em;height:.8em;border-radius:2px;margin-right:.3em;vertical-align:-.1em}'+
+'.picks{width:100%;border-collapse:collapse;font-size:.9rem}.picks th{color:var(--dim);font-weight:600;text-align:left;padding:.25rem .5rem .25rem 0;white-space:nowrap}.picks td{padding:.25rem 0;text-align:left}'+
+'.precol{display:flex;flex-direction:column;gap:.7rem;min-width:0}.precol .form{width:100%}.tagrow{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem}.tag{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:.1rem .6rem;font-size:.78rem}.tag.on{border-color:var(--gold);color:var(--gold)}'+
+'.modal.autocfg{max-height:90vh;overflow:auto;text-align:left;width:min(560px,96vw)}.modal.autocfg h4{margin:.2rem 0}.acgrid{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .8rem}.acgrid label{display:flex;gap:.4rem;align-items:center;min-height:36px}'+
+'.bombfx text{font-size:18px;text-anchor:middle;dominant-baseline:central}.bombfx .aim{fill:#ff6b6b;fill-opacity:.16;stroke:#ff6b6b;stroke-width:2}.bombfx .aimu{fill:none;stroke:#ffd36a;stroke-width:3;stroke-dasharray:5 3}'+
+'.actions button[data-bomb].sel{background:#ff6b6b;color:#10121c;border-color:#ff6b6b}.mechapill{background:#4a1f2a;border-color:#ff6b6b}';
+G.document.head.appendChild(s);})();
+
+// ---------------------------------------------------------------- map preview (small SVG of the real tiles)
+AU.mapSvg=function(M,o){
+  o=o||{};var S=15,cells=[],minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9,out="",c,r;
+  var water={},land={},chest={},boss={},spA={},spB={};
+  function k(p){return p[0]+","+p[1];}
+  M.water.forEach(function(p){water[k(p)]=1;});M.land.forEach(function(p){land[k(p)]=1;});M.chests.forEach(function(x){chest[k(x.at)]=1;});M.bosses.forEach(function(p){boss[k(p)]=1;});
+  M.spawns.A.forEach(function(p,i){spA[k(p)]=i+1;});M.spawns.B.forEach(function(p,i){spB[k(p)]=i+1;});
+  function poly(px,py,s){var a=[],i;for(i=0;i<6;i++){var an=Math.PI/3*i;a.push((px+s*Math.cos(an)).toFixed(1)+","+(py+s*Math.sin(an)).toFixed(1));}return a.join(" ");}
+  var cx=Math.floor(M.cols/2),cr=Math.floor(M.rows/2);
+  for(c=0;c<M.cols;c++)for(r=0;r<M.rows;r++){
+    var h=H.fromOffset(c,r),p=H.pixel(h.q,h.r,S),kk=c+","+r,fill="#1e2238",stroke="#3a4066",extra="";
+    minX=Math.min(minX,p.x-S);maxX=Math.max(maxX,p.x+S);minY=Math.min(minY,p.y-S);maxY=Math.max(maxY,p.y+S);
+    if(water[kk]){fill="#16324d";stroke="#2c5a86";extra='<text x="'+p.x+'" y="'+p.y+'" fill="#4a7fa8" font-size="11" text-anchor="middle" dominant-baseline="central">\u2248</text>';}
+    else if(land[kk]){fill="#5a4a2a";stroke="#e8b84a";}
+    if(chest[kk])extra+='<rect x="'+(p.x-5)+'" y="'+(p.y-4)+'" width="10" height="8" rx="1.5" fill="#d8a53a" stroke="#6b4b10"/>';
+    if(boss[kk]&&!o.mecha)extra+='<circle cx="'+p.x+'" cy="'+p.y+'" r="5.5" fill="#ff6b6b" stroke="#3a0d12"/>';
+    if(spA[kk])extra+='<circle cx="'+p.x+'" cy="'+p.y+'" r="6" fill="var(--sideA)" stroke="#000"/><text x="'+p.x+'" y="'+p.y+'" font-size="8" font-weight="800" fill="#10121c" text-anchor="middle" dominant-baseline="central">'+spA[kk]+'</text>';
+    if(spB[kk])extra+='<rect x="'+(p.x-5.5)+'" y="'+(p.y-5.5)+'" width="11" height="11" transform="rotate(45 '+p.x+' '+p.y+')" fill="var(--sideB)" stroke="#000"/><text x="'+p.x+'" y="'+p.y+'" font-size="8" font-weight="800" fill="#10121c" text-anchor="middle" dominant-baseline="central">'+spB[kk]+'</text>';
+    if(M.npc.at[0]===c&&M.npc.at[1]===r)extra+='<circle cx="'+p.x+'" cy="'+p.y+'" r="6" fill="#b58cff" stroke="#fff" stroke-width="1"/><text x="'+p.x+'" y="'+p.y+'" font-size="8" font-weight="800" fill="#10121c" text-anchor="middle" dominant-baseline="central">?</text>';
+    if(o.mecha&&c===cx&&r===cr)extra+='<text x="'+p.x+'" y="'+p.y+'" font-size="16" text-anchor="middle" dominant-baseline="central">\uD83E\uDD16</text>';
+    out+='<polygon points="'+poly(p.x,p.y,S-1)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(land[kk]?1.6:1)+'"/>'+extra;
+  }
+  return '<svg viewBox="'+(minX-4)+' '+(minY-4)+' '+(maxX-minX+8)+' '+(maxY-minY+8)+'" role="img" aria-label="Map preview">'+out+'</svg>'+
+    '<div class="legend"><span><i style="background:var(--sideA);border-radius:50%"></i>Your start</span><span><i style="background:var(--sideB);transform:rotate(45deg)"></i>Rival start</span><span><i style="background:#5a4a2a;border:1px solid #e8b84a"></i>Land</span><span><i style="background:#16324d"></i>Water</span><span><i style="background:#d8a53a"></i>Chest</span>'+
+    (o.mecha?'<span>\uD83E\uDD16 Butler</span>':'<span><i style="background:#ff6b6b;border-radius:50%"></i>Boss</span>')+'<span><i style="background:#b58cff;border-radius:50%"></i>NPC</span></div>';
+};
+function mapFor(o){return R.resolveMap?R.resolveMap(o):R.buildMap(o.mapId);}
+function mapOptions(cur,withRandom){var L=R.mapList().map(function(id){var m=D().maps[id];return [id,m.name+" ("+m.size+")"];});if(withRandom)L.push(["random","Random (pick one for me)"]);
+  return L.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===cur?" selected":"")+'>'+esc(x[1])+'</option>';}).join("");}
+function selHtml(id,label,opts,cur){return '<div class="row"><label for="'+id+'">'+label+'</label><span><select id="'+id+'">'+opts.map(function(x){return '<option value="'+x[0]+'"'+(String(x[0])===String(cur)?" selected":"")+'>'+esc(x[1])+'</option>';}).join("")+'</select></span></div>';}
+function chkHtml(id,label,on,extra){return '<div class="row"><label><input type="checkbox" id="'+id+'"'+(on?" checked":"")+(extra||"")+'> '+label+'</label></div>';}
+
+// ---------------------------------------------------------------- Chill setup (categories)
+var P=SE.partyui;
+AU.chillLast=null;
+P.setup=function(pre){
+  var X=SE.menu._ctx(),F=D().units.factions,PD=D().party,MC=D().mecha,BD=D().bombs,L=AU.chillLast||P.last||{};
+  var o=Object.assign({type:"party",faction:Object.keys(F)[0],vs:"cpu",roundLimit:PD.roundLimit,lives:D().lives.chillDefault,reviveReady:false,mapId:"classic",
+    bombStart:BD.startPairs,bombEvery:BD.everyRounds,bombRange:BD.range,mechaHp:MC.hp,on:Object.assign({},PD.on)},L,pre||{});
+  o.on=Object.assign({},PD.on,o.on||{});
+  var tog=[["mods","Escalating modifiers"],["trolls","Troll NPCs (Car-kun and friends)"],["names","Silly attack names (Drunken, Super DUPER)"],["explode","Death explosions (the visual)"],["explodeHurt","Explosions hurt nearby units, friend and foe (3 damage, never lethal)"],["divine","Divine help or trouble"],["crit","EXTREME splash on critical hits (off by default)"],["orb","The O.R.B. sasses you (tap to dismiss)"]];
+  var s=S0(),rounds=[[6,"Quick, 6 rounds"],[8,"8 rounds"],[10,"Normal, 10 rounds"],[12,"12 rounds"],[14,"Long, 14 rounds"],[16,"16 rounds"]];
+  X.screen('<h1 class="logo" style="font-size:2rem">Chill Mode</h1><p class="sub">The wargame, but silly. Pick a game type, then adjust any category you like. The next screen shows your map and every pick before you start.</p><div class="form">'+
+   '<details class="grp" open><summary>Game type and players</summary>'+
+   selHtml("ch-type","Game type",[["party","Party Match"],["mecha","Anti-Mecha Boss Mode"]],o.type)+
+   '<p class="note" id="ch-typenote" style="margin:0"></p>'+
+   selHtml("ch-f","Your faction",Object.keys(F).map(function(k){return [k,F[k].name];}),o.faction)+
+   selHtml("ch-vs","Who plays",[["cpu","You vs CPU"],["hot","Two players, one device"],["spec","Just watch (CPU vs CPU)"]],o.vs)+
+   selHtml("ch-r","Length",rounds,o.roundLimit)+'</details>'+
+   '<details class="grp"><summary>Lives and comebacks</summary>'+selHtml("ch-lives","Lives per unit",D().lives.options,o.lives)+
+   chkHtml("ch-rr","Returned units can act right away",o.reviveReady)+'<p class="note" style="margin:0">With no lives limit, defeated units return at their start. With a limit, a unit that spends its last life is out for good, and a side with nobody left loses.</p></details>'+
+   '<details class="grp"><summary>Bombs</summary>'+chkHtml("ch-bomb","Bombs on the map",o.on.bombs!==false)+
+   selHtml("ch-bs","Bombs lying around at the start",BD.options.start,o.bombStart)+selHtml("ch-be","New bombs land",BD.options.every,o.bombEvery)+selHtml("ch-br","Throw range",BD.options.range,o.bombRange)+
+   '<p class="note" style="margin:0">Step on a bomb to pick it up (one per unit). Throwing uses the unit\'s action. One bomb takes 33% of the target\'s max HP. Bombs caught in the blast chain: up to two more add 8.5% each, so 50% at most.</p></details>'+
+   '<details class="grp" id="ch-mg"><summary>Anti-Mecha Boss</summary>'+selHtml("ch-mhp","Butler toughness",MC.hpOptions,o.mechaHp)+
+   '<p class="note" style="margin:0">Everyone shares one giant silly boss. Land hits on it for points, and whoever lands the final blow gets '+MC.killBonus+' bonus star points. The Butler also stomps, lasers and dances. Bombs can hit your friends. Taunt it (once a round) to send its next attack at your rival. A bomb carrier you hit drops the bomb into your hands.</p></details>'+
+   '<details class="grp"><summary>Map</summary>'+'<div class="row"><label for="ch-map">Board</label><span><select id="ch-map">'+mapOptions(o.mapId,true)+'</select></span></div><p class="note" id="ch-mapnote" style="margin:0"></p></details>'+
+   '<details class="grp"><summary>Chaos toggles</summary>'+tog.map(function(x){return chkHtml("ch-on-"+x[0],x[1],o.on[x[0]]);}).join("")+chkHtml("ch-fx","Party visuals and splashes",s.partyFx!==false)+'</details>'+
+   '<details class="grp"><summary>Auto help</summary>'+chkHtml("ch-aa","Show the Auto turn button (the computer plays your turn)",s.assistAuto!==false)+chkHtml("ch-ah","Show the Hint button",s.assistHint!==false)+chkHtml("ch-ar","Auto-resolve: skip move and attack confirmations",!!s.autoResolve)+
+   '<div class="row"><button id="ch-ac">Set up what Auto turn may do\u2026</button></div><p class="note" style="margin:0">Choose, for each unit, which actions it may take, which techniques it may use, and who it should hit first.</p></details>'+
+   '</div><div class="menu"><button class="primary" id="ch-go">Next: preview and start</button><button id="ch-back">Back</button></div>');
+  function typeNote(){var t=X.$("#ch-type").value;X.$("#ch-typenote").textContent=t==="mecha"?"One giant boss, two sides, lots of bombs. Fight it for points, and sabotage each other while you do.":"Two sides, a new goofy modifier every round, bombs, troll NPCs, exploding units.";
+    X.$("#ch-mg").style.display=t==="mecha"?"":"none";}
+  function mapNote(){var v=X.$("#ch-map").value,m=D().maps[v];X.$("#ch-mapnote").textContent=m?m.desc:"A random board is chosen on the next screen, and you can change it there.";}
+  var touched={lives:false,r:false};
+  X.$("#ch-lives").addEventListener("change",function(){touched.lives=true;});X.$("#ch-r").addEventListener("change",function(){touched.r=true;});
+  X.$("#ch-type").addEventListener("change",function(){typeNote();var t=X.$("#ch-type").value;if(!touched.lives)X.$("#ch-lives").value=t==="mecha"?String(MC.lives):String(D().lives.chillDefault);if(!touched.r)X.$("#ch-r").value=String(t==="mecha"?MC.roundLimit:PD.roundLimit);});
+  X.$("#ch-map").addEventListener("change",mapNote);typeNote();mapNote();
+  X.on("#ch-ac",function(){AU.autoSetup();});
+  X.on("#ch-back",SE.menu.title);
+  X.on("#ch-go",function(){
+    var on={};tog.forEach(function(x){on[x[0]]=X.$("#ch-on-"+x[0]).checked;});on.bombs=X.$("#ch-bomb").checked;
+    SE.store.set("partyFx",X.$("#ch-fx").checked);SE.store.set("assistAuto",X.$("#ch-aa").checked);SE.store.set("assistHint",X.$("#ch-ah").checked);SE.store.set("autoResolve",X.$("#ch-ar").checked);
+    var type=X.$("#ch-type").value,vs=X.$("#ch-vs").value,rl=+X.$("#ch-r").value,lives=+X.$("#ch-lives").value;
+    var saved={type:type,faction:X.$("#ch-f").value,vs:vs,roundLimit:rl,lives:lives,reviveReady:X.$("#ch-rr").checked,mapId:X.$("#ch-map").value,bombStart:+X.$("#ch-bs").value,bombEvery:+X.$("#ch-be").value,bombRange:+X.$("#ch-br").value,mechaHp:+X.$("#ch-mhp").value,on:on};
+    AU.chillLast=saved;P.last={faction:saved.faction,vs:vs,roundLimit:rl,pointLimit:PD.pointLimit,on:on};
+    var op={faction:saved.faction,rules:"basic",deck:"random",pointLimit:type==="mecha"?MC.pointLimit:PD.pointLimit,roundLimit:rl,clockMin:0,respawn:true,firstSide:"A",hints:false,seed:(Date.now()&0xffffff),party:true,partyOn:on,
+      lives:lives,reviveReady:saved.reviveReady,mapId:saved.mapId,bombStart:saved.bombStart,bombEvery:saved.bombEvery,bombRange:saved.bombRange,bombs:on.bombs};
+    if(type==="mecha"){op.mecha=true;op.mechaHp=saved.mechaHp;op.mechaBombs=on.bombs;}
+    if(vs==="hot"){op.hot=true;op.aiSides=[];op.series=0;}
+    if(vs==="spec"){op.spectate=true;}
+    SE.menu.play(op);});
+};
+
+// ---------------------------------------------------------------- Anti-Mecha entry in Modular Modes
+if(SE.bossui){var mod0=SE.bossui.modular;
+  SE.bossui.modular=function(){mod0.apply(SE.bossui,arguments);var X=SE.menu._ctx(),cards=X.root.querySelector(".cards");if(!cards)return;
+    var d=G.document.createElement("div");d.className="card";d.innerHTML='<b>Anti-Mecha Boss Mode</b><p>One giant silly Butler robot, two (or more) players. Beat it together for points, and troll each other with bombs and taunts. Part of Chill mode.</p><button class="primary" id="bm-mecha">Set up a match</button>';
+    cards.appendChild(d);X.on("#bm-mecha",function(){P.setup({type:"mecha",lives:D().mecha.lives,roundLimit:D().mecha.roundLimit,vs:"hot"});});};}
+
+// ---------------------------------------------------------------- pre-match preview (every mode)
+var play0=SE.menu.play;
+function modeLabel(o){
+  if(o.mecha)return "Chill: Anti-Mecha Boss Mode";if(o.party)return "Chill: Party Match";
+  if(o.spectate)return "Watch (CPU vs CPU)";if(o.cpu==="hard")return "Competitive";
+  return o.rules==="expert"?"Standard rules":o.rules==="standard"?"Basic rules":"Intro rules";}
+function livesLabel(n){return n>0?n+(n===1?" life":" lives")+" per unit":"Unlimited returns";}
+function autoSummary(){var c=SE.autocfg.get(),n=0;Object.keys(c.units||{}).forEach(function(k){n++;});
+  return (c.on===false?"Off (the CPU's usual play)":"On")+(n?", "+n+" unit rule"+(n===1?"":"s"):", default rules");}
+AU.picksHtml=function(o){
+  var F=D().units.factions,f=F[o.faction],rows=[];
+  function row(a,b){rows.push('<tr><th>'+a+'</th><td>'+b+'</td></tr>');}
+  row("Mode",esc(modeLabel(o)));
+  row("Your faction",f?esc(f.name):"-");
+  row("Players",o.hot?"Two players, one device":o.spectate?"CPU vs CPU":"You vs CPU"+(o.cpu==="hard"?" (hard)":""));
+  row("Goal",o.mecha?"Defeat the Butler, or most points after "+o.roundLimit+" rounds":(o.pointLimit>=100000?"No point goal":"First to "+o.pointLimit+" star points")+(o.roundLimit?", or "+o.roundLimit+" rounds":"")+(o.clockMin?", "+o.clockMin+" min clock":""));
+  row("Lives",livesLabel(+o.lives||0)+(o.reviveReady?", returned units act at once":""));
+  var m=mapFor(o);row("Map",esc((D().maps[o.mapId]||D().maps.classic).name)+" ("+m.cols+" x "+m.rows+")");
+  if(o.party){var on=Object.assign({},D().party.on,o.partyOn||{}),names={mods:"Modifiers",trolls:"Trolls",names:"Silly names",explode:"Explosions",explodeHurt:"Explosions hurt",divine:"Divine help",crit:"EXTREME splash",orb:"O.R.B.",bombs:"Bombs"};
+    row("Chaos",'<span class="tagrow">'+Object.keys(names).map(function(k){return '<span class="tag'+(on[k]?" on":"")+'">'+names[k]+'</span>';}).join("")+'</span>');
+    if(on.bombs!==false&&(o.bombs!==false)){var BD=D().bombs;row("Bombs",(o.bombStart===undefined?BD.startPairs:o.bombStart)+" pair(s) at start, new ones "+((o.bombEvery===undefined?BD.everyRounds:+o.bombEvery)?"every "+(o.bombEvery===undefined?BD.everyRounds:+o.bombEvery)+" round(s)":"never")+", range "+(o.bombRange||BD.range)+", 33% damage (50% with a chain)");}
+    else row("Bombs","Off");}
+  if(o.mecha)row("The Butler",(o.mechaHp||D().mecha.hp)+" HP, "+D().mecha.killBonus+" bonus points for the final blow");
+  row("Auto turn",esc(autoSummary()));
+  return '<table class="picks">'+rows.join("")+'</table>';};
+AU.preview=function(opts,go){
+  var X=SE.menu._ctx(),o=Object.assign({},opts);
+  if(o.mapId==="random"||!o.mapId){var L=R.mapList();o.mapId=o.mapId==="random"?L[Math.floor(Math.random()*L.length)]:(o.rules==="expert"&&!o.mapId?"auto":"classic");}
+  var canBombs=!!(o.party||o.mecha);
+  function draw(){
+    var isStd=o.rules==="expert",m=o.mapId==="auto"?null:mapFor(o),info=D().maps[o.mapId];
+    X.screen('<h1 class="logo" style="font-size:1.8rem">Match preview</h1><p class="sub">'+esc(modeLabel(o))+'. Check your picks, change the map or lives, then start.</p>'+
+     '<div class="pre"><div class="premap">'+(m?AU.mapSvg(m,{mecha:o.mecha}):'<p class="note">The Standard board is random each match: a bigger 11 x 9 board with mirrored land, chests and water.</p>')+'<p class="note" style="margin:.4rem 0 0">'+esc((info?info.desc:"")+(o.mecha?" In this mode the Butler stands in the middle and the NPC waits on the top edge.":""))+'</p></div>'+
+     '<div class="precol"><div class="form">'+
+     '<div class="row"><label for="pv-map">Map</label><span><select id="pv-map">'+(isStd?'<option value="auto"'+(o.mapId==="auto"?" selected":"")+'>Random Standard board</option>':"")+mapOptions(o.mapId,false)+'</select></span></div>'+
+     selHtml("pv-lives","Lives per unit",D().lives.options,o.lives||0)+
+     (canBombs?chkHtml("pv-bomb","Bombs",o.bombs!==false&&(o.partyOn?o.partyOn.bombs!==false:true)):"")+
+     '<div class="row"><button id="pv-auto">Auto turn setup\u2026</button></div></div>'+
+     '<div class="form"><b>Your picks</b>'+AU.picksHtml(o)+'</div></div></div>'+
+     '<div class="menu"><button class="primary" id="pv-go">Start match</button><button id="pv-back">Back to menu</button></div>');
+    X.$("#pv-map").addEventListener("change",function(e){o.mapId=e.target.value;draw();});
+    X.$("#pv-lives").addEventListener("change",function(e){o.lives=+e.target.value;draw();});
+    if(canBombs)X.$("#pv-bomb").addEventListener("change",function(e){o.bombs=e.target.checked;o.partyOn=Object.assign({},o.partyOn||{},{bombs:e.target.checked});if(o.mecha)o.mechaBombs=e.target.checked;draw();});
+    X.on("#pv-auto",function(){AU.autoSetup(draw);});
+    X.on("#pv-back",SE.menu.title);
+    X.on("#pv-go",function(){o._pre=true;go(o);});
+  }
+  draw();
+};
+SE.menu.play=function(opts){
+  if(!opts||opts._pre||opts.stage||opts.practice||opts.noPre||(opts.spectate&&!opts.party)||!SE.menu._ctx)return play0.apply(SE.menu,arguments);
+  AU.preview(opts,function(o2){play0.call(SE.menu,o2);});};
+
+// ---------------------------------------------------------------- auto turn setup (a pop-up that works from menus and inside a match)
+AU.autoSetup=function(onClose){
+  var A=D().auto,U=D().units,cfg=JSON.parse(JSON.stringify(SE.autocfg.get()));cfg.units=cfg.units||{};
+  var wasPaused=null,d=G.document.createElement("div");d.className="overlay";
+  function save(){SE.store.set("autoCfg",cfg);}
+  function unitCfg(uid){return SE.autocfg.unit(cfg,uid);}
+  function build(){
+    var h='<div class="modal wide autocfg" role="dialog" aria-label="Auto turn setup"><h2>Auto turn setup</h2><p class="note">These rules steer the CPU when it plays <b>your</b> turn with the Auto turn button. Nothing changes for the CPU opponent. Everything is on by default.</p>'+
+      '<label class="row"><span><input type="checkbox" data-g="on"'+(cfg.on!==false?" checked":"")+'> Use my rules when I press Auto turn</span></label>'+
+      A.globals.map(function(g){return '<label class="row"><span><input type="checkbox" data-g="'+g[0]+'"'+(cfg[g[0]]!==false?" checked":"")+'> '+g[1]+'</span></label>';}).join("");
+    Object.keys(U.factions).forEach(function(fid){var f=U.factions[fid];
+      h+='<details class="grp"><summary>'+esc(f.name)+'</summary>';
+      Object.keys(U.units).filter(function(uid){return U.units[uid].faction===fid;}).forEach(function(uid){var ud=U.units[uid],c=unitCfg(uid);
+        h+='<details class="grp"><summary>'+esc(ud.name)+'</summary><div class="acgrid">'+A.actions.map(function(a){return '<label><input type="checkbox" data-u="'+uid+'" data-a="'+a[0]+'"'+(c[a[0]]!==false?" checked":"")+'> '+a[1]+'</label>';}).join("")+'</div>'+
+          '<div class="row"><label for="at-'+uid+'">Who to attack</label><span><select id="at-'+uid+'" data-u="'+uid+'" data-t="1">'+A.targets.map(function(t){return '<option value="'+t[0]+'"'+(c.target===t[0]?" selected":"")+'>'+esc(t[1])+'</option>';}).join("")+'</select></span></div>'+
+          '<h4>Techniques it may use</h4><div class="acgrid">'+ud.techs.map(function(tid){var t=D().techniques[tid]||{name:tid};return '<label><input type="checkbox" data-u="'+uid+'" data-tech="'+tid+'"'+(!c.techs||c.techs[tid]!==false?" checked":"")+'> '+esc(tid==="grey"?"Grey attack":t.name)+'</label>';}).join("")+'</div></details>';});
+      h+='</details>';});
+    h+='<div class="menu" style="width:100%"><button class="primary" id="ac-done">Done</button><button id="ac-reset">Reset to defaults</button></div></div>';
+    d.innerHTML=h;
+    d.querySelectorAll("[data-g]").forEach(function(e){e.addEventListener("change",function(){cfg[e.getAttribute("data-g")]=e.checked;save();});});
+    d.querySelectorAll("[data-a]").forEach(function(e){e.addEventListener("change",function(){var u=e.getAttribute("data-u");cfg.units[u]=cfg.units[u]||{};cfg.units[u][e.getAttribute("data-a")]=e.checked;save();});});
+    d.querySelectorAll("[data-tech]").forEach(function(e){e.addEventListener("change",function(){var u=e.getAttribute("data-u");cfg.units[u]=cfg.units[u]||{};cfg.units[u].techs=cfg.units[u].techs||{};cfg.units[u].techs[e.getAttribute("data-tech")]=e.checked;save();});});
+    d.querySelectorAll("[data-t]").forEach(function(e){e.addEventListener("change",function(){var u=e.getAttribute("data-u");cfg.units[u]=cfg.units[u]||{};cfg.units[u].target=e.value;save();});});
+    d.querySelector("#ac-done").addEventListener("click",close);
+    d.querySelector("#ac-reset").addEventListener("click",function(){cfg=SE.autocfg.defaults();save();var open=[].map.call(d.querySelectorAll("details[open]"),function(x){return x.querySelector("summary").textContent;});build();d.querySelectorAll("details").forEach(function(x){if(open.indexOf(x.querySelector("summary").textContent)>=0)x.open=true;});});
+  }
+  function close(){d.remove();if(AU.cur)AU.cur.paused=wasPaused;if(onClose)onClose();}
+  if(AU.cur){wasPaused=AU.cur.paused;AU.cur.paused=true;}
+  build();G.document.body.appendChild(d);
+};
+
+// ---------------------------------------------------------------- Options: a way into the auto setup
+if(SE.menu.options){var opt0=SE.menu.options;
+  SE.menu.options=function(back){opt0.apply(SE.menu,arguments);var X=SE.menu._ctx(),c=X.root.querySelector("#o-aauto"),box=c&&c.closest("details");if(!box)return;
+    var d=G.document.createElement("div");d.className="row";d.innerHTML='<button id="o-acfg">Auto turn setup\u2026 (per unit actions, techniques, targets)</button>';box.appendChild(d);
+    d.querySelector("button").addEventListener("click",function(){AU.autoSetup();});};}
+
+// ---------------------------------------------------------------- in-match: bombs, taunt, mecha pill, auto setup button
+var S=34;
+function sunit(v){try{return SE.ui.sunit(v);}catch(e){return null;}}
+function myTurn(v){try{return SE.ui.isMyTurn(v);}catch(e){return false;}}
+function overlay(v){
+  var st=v.st,svg=v.root.querySelector("svg.board");if(!svg)return;var old=svg.querySelector(".bombfx");if(old)old.remove();
+  if(!st.bombsOn&&!v.bombAim)return;
+  var g=G.document.createElementNS("http://www.w3.org/2000/svg","g");g.setAttribute("class","bombfx");g.setAttribute("pointer-events","none");var h="",k;
+  function pts(p,s){var a=[],i;for(i=0;i<6;i++){var an=Math.PI/3*i;a.push((p.x+s*Math.cos(an)).toFixed(1)+","+(p.y+s*Math.sin(an)).toFixed(1));}return a.join(" ");}
+  if(v.bombAim){var u=R.unitById(st,v.bombAim);if(u){var tl=R.bombTargets(st,u);
+    for(var c=0;c<st.cols;c++)for(var r=0;r<st.rows;r++){var hx=H.fromOffset(c,r);if(H.dist(hx,u)<=st.bombRange&&!st.water[H.key(hx.q,hx.r)]&&!(hx.q===u.q&&hx.r===u.r)){var p0=H.pixel(hx.q,hx.r,S);h+='<polygon class="aim" points="'+pts(p0,S-2)+'" fill-opacity=".08"/>';}}
+    tl.forEach(function(t){var p1=H.pixel(t.q,t.r,S);h+='<polygon class="aim" points="'+pts(p1,S-2)+'"/><polygon class="aimu" points="'+pts(p1,S-6)+'"/>';});}}
+  for(k in st.bombs){var q=k.split(","),p=H.pixel(+q[0],+q[1],S);h+='<circle cx="'+p.x+'" cy="'+(p.y+2)+'" r="17" fill="#10121c" fill-opacity=".85" stroke="#ff6b6b" stroke-width="3"/><text x="'+p.x+'" y="'+(p.y+3)+'" style="font-size:24px">\uD83D\uDCA3</text>';}
+  st.units.forEach(function(u){if(!u.dead&&u.bomb){var p=H.pixel(u.q,u.r,S);h+='<circle cx="'+(p.x+S*0.5)+'" cy="'+(p.y-S*0.5)+'" r="12" fill="#10121c" stroke="#ff6b6b" stroke-width="2.5"/><text x="'+(p.x+S*0.5)+'" y="'+(p.y-S*0.5+1)+'" style="font-size:16px">\uD83D\uDCA3</text>';}});
+  g.innerHTML=h;svg.appendChild(g);}
+function addButtons(v){
+  var st=v.st,u=sunit(v),mine=u&&u.side===SE.ui.me(v)&&myTurn(v);
+  v.root.querySelectorAll('.sec[data-s="a"] .actions').forEach(function(box){
+    if(box.querySelector("[data-bomb],[data-taunt]"))return;var h="";
+    if(st.bombsOn){var can=mine&&R.canThrow(st,u).ok,tip=!u?"Select a unit first.":u.bomb?"Throw it up to "+st.bombRange+" tiles. 33% of the target's max HP (up to 50% if other bombs go off with it). Uses this unit's action.":"Step on a \uD83D\uDCA3 to pick one up.";
+      h+='<button data-bomb="1" class="'+(v.bombAim?"sel ":"")+(can?"primary":"dim")+'" title="'+esc(tip)+'">'+(v.bombAim?"Pick a target":"Bomb")+'<br><small>'+(u&&u.bomb?"throw \u00b7 range "+st.bombRange:"carry one first")+'</small></button>';}
+    if(st.mecha){var ct=mine&&R.canTaunt(st,u).ok;h+='<button data-taunt="1" class="'+(ct?"primary":"dim")+'" title="Free action, once a round per side. The Butler\'s next attack goes after the other side.">Taunt<br><small>free \u00b7 aim the Butler at them</small></button>';}
+    if(h){var b=G.document.createElement("span");b.style.display="contents";b.innerHTML=h;var endBtn=box.querySelector('[data-act="end"]');if(endBtn)box.insertBefore(b,endBtn);else box.appendChild(b);}
+  });
+  v.root.querySelectorAll("[data-bomb]").forEach(function(b){b.addEventListener("click",function(e){e.stopPropagation();
+    var u2=sunit(v);if(v.bombAim){v.bombAim=null;SE.ui.render(v);return;}
+    if(!u2||u2.side!==SE.ui.me(v)){toast("Select one of your units first.");return;}
+    var c=R.canThrow(st,u2);if(!c.ok||!myTurn(v)){toast(c.msg||"Not your turn.");return;}
+    if(!R.bombTargets(st,u2).length){toast("Nobody within "+st.bombRange+" tiles.");return;}
+    v.bombAim=u2.id;toast("Tap a unit in range to throw the bomb.");SE.ui.render(v);});});
+  v.root.querySelectorAll("[data-taunt]").forEach(function(b){b.addEventListener("click",function(e){e.stopPropagation();var u2=sunit(v);
+    if(!u2||!myTurn(v)){toast("Select one of your units on your turn.");return;}var r=R.taunt(st,u2);if(!r.ok)toast(r.msg);SE.ui.render(v);});});
+  v.root.querySelectorAll("[data-assist=auto]").forEach(function(b){if(b.parentNode.querySelector("[data-autocfg]"))return;var c=G.document.createElement("button");c.className="small";c.setAttribute("data-autocfg","1");c.textContent="Auto setup";c.title="Choose what Auto turn may do";b.parentNode.insertBefore(c,b.nextSibling);
+    c.addEventListener("click",function(e){e.stopPropagation();AU.cur=v;AU.autoSetup();});});}
+function capture(ev){
+  var root=ev.currentTarget,v=root._addV;if(!v||!v.bombAim)return;var el=ev.target.closest?ev.target.closest("[data-unit],[data-tile]"):null;
+  if(!el){return;}ev.stopPropagation();ev.preventDefault();
+  var q,r,uid=el.getAttribute("data-unit");
+  if(uid){var t=R.unitById(v.st,+uid);if(!t)return;q=t.q;r=t.r;}else{var p=el.getAttribute("data-tile").split(",");q=+p[0];r=+p[1];}
+  var u=R.unitById(v.st,v.bombAim);var res=u?R.throwBomb(v.st,u,q,r):{ok:false,msg:"No unit."};
+  if(!res.ok){toast(res.msg||"Can't throw there.");return;}   // stay in aiming mode so a wrong tap costs nothing
+  v.bombAim=null;toast("BOOM! "+res.dmg+" damage"+(res.chain?" (chain of "+(res.chain+1)+" bombs)":"")+".");SE.ui.render(v);}
+var render0=SE.ui.render;
+SE.ui.render=function(v){
+  var r=render0.apply(SE.ui,arguments);
+  try{if(v&&v.st&&v.root){AU.cur=v;v.root._addV=v;if(!v.root._addCap){v.root._addCap=1;v.root.addEventListener("click",capture,true);}
+    if(v.bombAim&&(v.st.over||!myTurn(v)))v.bombAim=null;
+    overlay(v);addButtons(v);}}catch(e){if(G.console)G.console.warn("addons",e);}
+  return r;};
+// pills and event visuals
+var pills0=SE.ui.partyPills;
+if(pills0)SE.ui.partyPills=function(v){var h=pills0.apply(SE.ui,arguments)||"";var st=v.st;if(st&&st.mecha){var m=R.mechaUnit(st);if(m)h+='<span class="pill mechapill">\uD83E\uDD16 '+esc(m.name.split(" ")[0])+' '+(m.dead?"down":m.hp+"/"+m.maxHp)+'</span>';}return h;};
+var show0=P.show;
+P.show=function(v,e){
+  if(e.k==="bomb"){   // the blast visual normally shakes the whole match view, which tilts the 3D board camera: bombs never shake it
+    var boom=function(at){show0.call(P,v,{k:"explode",at:at,hit:[],uid:0,side:e.side});v.root.classList.remove("pf-shake","pf-shake2");};
+    boom(e.at);(e.chain||[]).forEach(function(c,i){G.setTimeout(function(){boom(c);},350*(i+1));});return;}
+  if(e.k==="bombpick"){snd("pop");return;}
+  if(e.k==="bombdrop"){snd("pop");toast("Bombs landed on the board!");return;}
+  return show0.apply(P,arguments);};
+// the match remembers its view so the auto setup pop-up can pause it
+var start0=SE.ui.start;
+SE.ui.start=function(){var v=start0.apply(SE.ui,arguments);if(v&&v.st)AU.cur=v;return v;};
+// the Auto turn button marks the turn so the rules guard knows to apply
+var auto0=SE.ui.autoTurn;
+SE.ui.autoTurn=function(v){if(v&&v.st&&v.st.turn==="A")v.st._autoRun=true;return auto0.apply(SE.ui,arguments);};
+})(typeof window!=='undefined'?window:globalThis);
+
 </script>
 <script>if(!SE.phone.wrap())SE.menu.boot(document.getElementById('app'));</script>
 </body>
